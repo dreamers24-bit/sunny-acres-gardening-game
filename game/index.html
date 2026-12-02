@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sunny Acres — A Cozy Gardening Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --sky:#bfe8ff; --grass:#7ec850; --grass2:#68b73e; --soil:#8a5a33; --soil2:#744a27;
+    --panel:#fffdf4; --ink:#2f3b1f; --accent:#ff9f1c; --accent2:#2ec4b6; --gold:#f4b400;
+  }
+  body{ font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif; background:linear-gradient(180deg,var(--sky) 0%,#e8f9d8 55%,#cdeeb0 100%); color:var(--ink); min-height:100vh; }
+  header{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:12px 18px; background:rgba(255,255,255,.75); border-bottom:3px solid var(--grass2); position:sticky; top:0; z-index:5; backdrop-filter:blur(4px);}
+  h1{ font-size:26px; letter-spacing:.3px; }
+  h1 .sun{ color:var(--gold); }
+  .hud{ display:flex; gap:8px; flex-wrap:wrap; }
+  .pill{ background:var(--panel); border:2px solid #d9c98a; border-radius:999px; padding:6px 14px; font-weight:700; font-size:16px; box-shadow:0 2px 0 rgba(0,0,0,.08); }
+  .pill.season{ border-color:var(--accent2); }
+  main{ display:flex; gap:16px; padding:16px; max-width:1280px; margin:0 auto; align-items:flex-start; flex-wrap:wrap; }
+  .garden-wrap{ flex:1 1 560px; }
+  .garden-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;}
+  .garden-head h2{ font-size:20px; }
+  .hint{ font-size:13px; background:rgba(255,255,255,.8); padding:5px 10px; border-radius:8px; }
+  #garden{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; background:linear-gradient(180deg,var(--grass),var(--grass2)); padding:12px; border-radius:18px; border:3px solid #4f942c; box-shadow:0 8px 24px rgba(60,110,30,.25); }
+  .plot{ position:relative; aspect-ratio:1/1; background:linear-gradient(180deg,var(--soil),var(--soil2)); border-radius:12px; border:2px solid #5d3c1e; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; transition:transform .08s; }
+  .plot:hover{ transform:scale(1.03); }
+  .plot.locked{ background:#9aa48e; border-color:#6f7a66; cursor:not-allowed; filter:grayscale(.4); }
+  .plot.selected{ outline:4px solid #fff; outline-offset:-4px; box-shadow:0 0 0 4px var(--accent); }
+  .plot .crop{ font-size:44px; line-height:1; filter:drop-shadow(0 3px 2px rgba(0,0,0,.25)); }
+  .plot .stage{ font-size:11px; font-weight:700; color:#fff; background:rgba(0,0,0,.35); padding:2px 7px; border-radius:999px; margin-top:4px; text-align:center;}
+  .plot .drop{ position:absolute; top:6px; right:8px; font-size:16px; }
+  .plot .ready{ position:absolute; top:6px; left:8px; font-size:15px; background:var(--gold); border-radius:999px; padding:1px 6px; font-weight:800; color:#5b4300;}
+  .plot .gardener{ position:absolute; bottom:4px; right:6px; font-size:24px; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+  .plot .lock{ font-size:30px; }
+  aside{ flex:0 1 330px; display:flex; flex-direction:column; gap:12px; width:330px; }
+  .panel{ background:var(--panel); border:2px solid #e4d492; border-radius:14px; padding:12px 14px; box-shadow:0 4px 14px rgba(90,80,20,.12); }
+  .panel h3{ font-size:17px; margin-bottom:8px; }
+  .shop-row,.up-row{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px dashed #e8dcb0; font-size:14px;}
+  .shop-row:last-child,.up-row:last-child{ border-bottom:none; }
+  button{ font:inherit; font-weight:700; border:none; border-radius:10px; padding:7px 12px; cursor:pointer; background:var(--accent2); color:#fff; box-shadow:0 3px 0 rgba(0,0,0,.18); }
+  button:hover{ filter:brightness(1.07); } button:active{ transform:translateY(2px); box-shadow:none; }
+  button:disabled{ background:#b9bfae; cursor:not-allowed; box-shadow:none; }
+  button.buy{ background:var(--accent); color:#402b00; padding:5px 10px; font-size:13px;}
+  button.owned{ background:#8bc34a; color:#fff; }
+  #endDay{ background:#ff6b35; font-size:18px; width:100%; padding:13px; border-radius:14px; }
+  #basketBtn{ background:#7b5ea7; width:100%; margin-top:8px; }
+  .log{ font-size:13px; max-height:150px; overflow:auto; display:flex; flex-direction:column; gap:4px; }
+  .log div{ background:#f4eed2; border-radius:8px; padding:5px 8px; }
+  #inventory{ max-width:1280px; margin:0 auto; padding:0 16px 18px; }
+  .inv-panel{ background:var(--panel); border:2px solid #e4d492; border-radius:14px; padding:12px 14px; }
+  .inv-panel h3{ margin-bottom:8px; }
+  .inv-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .seed-card{ border:3px solid #ddd2a0; background:#fff; border-radius:12px; padding:8px 10px; min-width:118px; cursor:pointer; text-align:center; }
+  .seed-card.sel{ border-color:var(--accent); background:#fff3d6; box-shadow:0 0 0 3px rgba(255,159,28,.35);}
+  .seed-card .emo{ font-size:28px; } .seed-card .nm{ font-weight:800; font-size:14px;}
+  .seed-card .meta{ font-size:11px; color:#5c6647; }
+  .seed-card.out{ opacity:.45; }
+  #banner{ display:none; margin:12px auto 0; max-width:900px; text-align:center; font-size:24px; font-weight:900; padding:14px 20px; border-radius:16px; background:linear-gradient(90deg,#ffe29f,#ffa751); color:#5b3400; border:3px solid #fff; box-shadow:0 8px 24px rgba(0,0,0,.2); }
+  #banner.show{ display:block; }
+  #toast{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#2f3b1f; color:#fff; padding:11px 18px; border-radius:999px; font-weight:700; display:none; z-index:50; max-width:92vw; text-align:center;}
+  #toast.show{ display:block; }
+  .modal-bg{ display:none; position:fixed; inset:0; background:rgba(30,45,15,.55); z-index:40; align-items:center; justify-content:center; padding:16px;}
+  .modal-bg.show{ display:flex; }
+  .modal{ background:var(--panel); border-radius:20px; border:3px solid var(--gold); max-width:520px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .modal h2{ font-size:24px; margin-bottom:6px; } .modal p.sub{ color:#5c6647; margin-bottom:12px;}
+  table.harvest{ width:100%; border-collapse:collapse; font-size:15px; }
+  table.harvest td, table.harvest th{ padding:7px 6px; border-bottom:1px solid #eadfae; text-align:left;}
+  table.harvest td:last-child, table.harvest th:last-child{ text-align:right; font-weight:800;}
+  .total-row td{ font-size:18px; border-top:3px solid var(--gold); }
+  .modal .actions{ display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;}
+  .modal .actions button{ flex:1; padding:12px; font-size:16px;}
+  #oneMore{ background:#ff6b35; } #keepGoing{ background:var(--accent2); }
+  footer{ text-align:center; font-size:12px; color:#4c5a38; padding:0 16px 20px; }
+  @media (max-width:800px){ aside{ width:100%; flex:1 1 100%; } .plot .crop{ font-size:32px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="sun">☀️</span> Sunny Acres <small style="font-size:14px;color:#5c6647">— a cozy gardening game</small></h1>
+  <div class="hud">
+    <div class="pill" id="hudCoins">🪙 Coins: 50</div>
+    <div class="pill" id="hudDay">📅 Day 1</div>
+    <div class="pill season" id="hudSeason">🌸 Season: Spring</div>
+    <div class="pill" id="hudHarvested">🧺 Harvested: 0</div>
+  </div>
+</header>
+
+<div id="banner"></div>
+
+<main>
+  <section class="garden-wrap">
+    <div class="garden-head">
+      <h2>🌱 Your Garden</h2>
+      <div class="hint">Move: <b>WASD / Arrow keys</b> &nbsp;•&nbsp; Interact: <b>Space / Enter</b> or <b>click a plot</b></div>
+    </div>
+    <div id="garden"></div>
+    <p class="hint" style="margin-top:8px">Pick a seed below, step onto an empty plot and plant it. Water it 💧, sleep 🌙, watch it grow, then harvest for coins!</p>
+  </section>
+
+  <aside>
+    <button id="endDay">🌙 End Day / Sleep</button>
+    <button id="basketBtn">🧺 View Harvest Basket</button>
+
+    <div class="panel">
+      <h3>🛒 Seed Shop</h3>
+      <div id="seedShop"></div>
+    </div>
+
+    <div class="panel">
+      <h3>🔧 Upgrades</h3>
+      <div id="upgradeShop"></div>
+    </div>
+
+    <div class="panel">
+      <h3>📜 Garden Log</h3>
+      <div class="log" id="log"></div>
+    </div>
+  </aside>
+</main>
+
+<section id="inventory">
+  <div class="inv-panel">
+    <h3>🎒 Inventory — Seeds &amp; Tools (click a seed to select it)</h3>
+    <div class="inv-row" id="invRow"></div>
+    <p style="font-size:13px;margin-top:8px" id="toolLine"></p>
+  </div>
+</section>
+
+<footer>Sunny Acres • Grows 100% offline • Tomato &amp; Strawberry love Spring–Summer, Pumpkin loves Autumn, Kale loves Winter — plant with the seasons!</footer>
+
+<div id="toast"></div>
+
+<div class="modal-bg" id="harvestModal">
+  <div class="modal">
+    <h2>🧺 Harvest Summary</h2>
+    <p class="sub" id="harvestSub">Look what grew in Sunny Acres!</p>
+    <table class="harvest">
+      <thead><tr><th>Crop</th><th>Qty</th><th>Coins gained</th></tr></thead>
+      <tbody id="harvestBody"></tbody>
+      <tfoot><tr class="total-row"><td colspan="2">Total earned</td><td id="harvestTotal">🪙 0</td></tr></tfoot>
+    </table>
+    <div class="actions">
+      <button id="keepGoing">🌱 Keep Gardening</button>
+      <button id="oneMore">🌅 One More Day!</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ DATA ============ */
+const SEASONS = ["Spring","Summer","Autumn","Winter"];
+const SEASON_EMOJI = { Spring:"🌸", Summer:"☀️", Autumn:"🍂", Winter:"❄️" };
+const DAYS_PER_SEASON = 5;
+
+const CROPS = {
+  tomato:    { name:"Tomato",    emoji:"🍅", seedPrice:6,  sellPrice:14, growDays:2, seasons:["Spring","Summer"],          blurb:"Spring–Summer" },
+  carrot:    { name:"Carrot",    emoji:"🥕", seedPrice:4,  sellPrice:9,  growDays:2, seasons:["Spring","Autumn","Winter"], blurb:"Spring–Autumn–Winter" },
+  pumpkin:   { name:"Pumpkin",   emoji:"🎃", seedPrice:10, sellPrice:26, growDays:3, seasons:["Autumn"],                   blurb:"Autumn only" },
+  strawberry:{ name:"Strawberry",emoji:"🍓", seedPrice:8,  sellPrice:18, growDays:2, seasons:["Spring","Summer"],          blurb:"Spring–Summer" },
+  corn:      { name:"Corn",      emoji:"🌽", seedPrice:7,  sellPrice:16, growDays:3, seasons:["Summer","Autumn"],          blurb:"Summer–Autumn" },
+  sunflower: { name:"Sunflower", emoji:"🌻", seedPrice:9,  sellPrice:22, growDays:3, seasons:["Summer"],                   blurb:"Summer only" },
+  kale:      { name:"Kale",      emoji:"🥬", seedPrice:5,  sellPrice:12, growDays:2, seasons:["Winter","Spring"],          blurb:"Winter–Spring" }
+};
+const CROP_KEYS = Object.keys(CROPS);
+
+const UPGRADES = {
+  can:       { name:"🚿 Better Watering Can", price:30, desc:"Watering a plot also waters the crops next to it (up/down/left/right)." },
+  fertilizer:{ name:"🌟 Fertilizer Bag",      price:25, desc:"Every planted crop grows +1 extra stage each night." },
+  sprinkler: { name:"💦 Sprinkler",           price:60, desc:"Auto-waters every planted crop when you sleep." },
+  plots:     { name:"🟫 Extra Plots (x4)",    price:40, desc:"Unlocks 4 extra garden plots (16 total)." }
+};
+
+/* ============ STATE ============ */
+const TOTAL_PLOTS = 16, START_PLOTS = 12;
+let S;
+function freshState(){
+  return {
+    coins: 50, day: 1,
+    seeds: { tomato:3, carrot:3, pumpkin:1, strawberry:2, corn:0, sunflower:0, kale:2 },
+    upgrades: { can:false, fertilizer:false, sprinkler:false, plots:false },
+    plots: Array.from({length:TOTAL_PLOTS}, () => null), // {crop, progress, watered, moist}
+    pos: 5, selectedSeed: "tomato",
+    harvestBasket: {},   // cropKey -> {qty, coins} since last summary view / session basket
+    harvestTotalQty: 0,
+    lastPulled: [],
+    seasonBanner: ""
+  };
+}
+function seasonOf(day){ return SEASONS[Math.floor((day-1)/DAYS_PER_SEASON) % 4]; }
+function season(){ return seasonOf(S.day); }
+function unlockedPlots(){ return S.upgrades.plots ? TOTAL_PLOTS : START_PLOTS; }
+
+/* ============ HELPERS ============ */
+const $ = id => document.getElementById(id);
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); }
+function log(msg){ const el=document.createElement("div"); el.textContent=msg; $("log").prepend(el); while($("log").children.length>14) $("log").lastChild.remove(); }
+function inSeason(key, s){ return CROPS[key].seasons.includes(s || season()); }
+
+/* ============ CORE ACTIONS ============ */
+function plantAt(i){
+  const p = S.plots[i];
+  if (i >= unlockedPlots()){ toast("🔒 That plot is locked — buy Extra Plots in the shop!"); return; }
+  if (p){ interactPlant(i); return; }
+  const key = S.selectedSeed;
+  if (!key || S.seeds[key] <= 0){ toast("🎒 No "+(key?CROPS[key].name:"")+" seeds left — buy more in the Seed Shop!"); return; }
+  if (!inSeason(key)){ toast("⚠️ "+CROPS[key].name+" won't grow in "+season()+"! It likes: "+CROPS[key].blurb); return; }
+  S.seeds[key]--;
+  S.plots[i] = { crop:key, progress:0, watered:false, moist:0 };
+  log("🌱 Planted "+CROPS[key].name+" on plot "+(i+1)+". Now water it! 💧");
+  render();
+}
+function waterAt(i){
+  const p = S.plots[i]; if(!p) return;
+  p.watered = true; p.moist = 1;
+  let extra = 0;
+  if (S.upgrades.can){
+    [i-4, i+4, i-1, i+1].forEach(j => {
+      if (j < 0 || j >= TOTAL_PLOTS) return;
+      if ((j % 4 === 0 && i % 4 === 3) || (i % 4 === 0 && j % 4 === 3)) return; // no row wrap
+      const q = S.plots[j];
+      if (q && !q.watered){ q.watered = true; q.moist = 1; extra++; }
+    });
+  }
+  log("💧 Watered the "+CROPS[p.crop].name+(extra ? " (Better Can also watered "+extra+" neighbour(s)!)" : "")+".");
+  render();
+}
+function harvestAt(i){
+  const p = S.plots[i]; if(!p) return false;
+  const c = CROPS[p.crop];
+  S.coins += c.sellPrice;
+  if(!S.harvestBasket[p.crop]) S.harvestBasket[p.crop] = { qty:0, coins:0 };
+  S.harvestBasket[p.crop].qty++; S.harvestBasket[p.crop].coins += c.sellPrice;
+  S.harvestTotalQty++;
+  log("🧺 Harvested "+c.name+" "+c.emoji+" — +"+c.sellPrice+" coins!");
+  toast("🧺 Harvested "+c.name+"! +"+c.sellPrice+" 🪙");
+  S.plots[i] = null;
+  return true;
+}
+function isMature(p){ return p && p.progress >= CROPS[p.crop].growDays; }
+function interactPlant(i){
+  const p = S.plots[i]; if(!p){ plantAt(i); return; }
+  if (isMature(p)){ harvestAt(i); render(); if (S.harvestTotalQty>0) showHarvest(); return; }
+  if (!p.watered){ waterAt(i); return; }
+  toast(CROPS[p.crop].name+" is growing… "+p.progress+"/"+CROPS[p.crop].growDays+" days. Sleep to grow it! 🌙");
+}
+function interact(i){ S.pos = i; if (i >= unlockedPlots()){ render(); toast("🔒 Locked plot — buy 🟫 Extra Plots to use it."); return; } const p=S.plots[i]; if(!p) plantAt(i); else interactPlant(i); render(); }
+
+function buySeed(key){
+  const c = CROPS[key];
+  if (S.coins < c.seedPrice){ toast("🪙 Not enough coins for "+c.name+" seeds!"); return; }
+  S.coins -= c.seedPrice; S.seeds[key]++;
+  log("🛒 Bought 1 "+c.name+" seed for "+c.seedPrice+" coins.");
+  render();
+}
+function buyUpgrade(key){
+  const u = UPGRADES[key];
+  if (S.upgrades[key]) return;
+  if (S.coins < u.price){ toast("🪙 Not enough coins — "+u.name+" costs "+u.price+"."); return; }
+  S.coins -= u.price; S.upgrades[key] = true;
+  log("🔧 Bought upgrade: "+u.name+" for "+u.price+" coins!");
+  toast("🔧 Upgrade bought: "+u.name);
+  render();
+}
+
+/* Season change: pull up out-of-season crops, visibly. */
+function handleSeasonChange(oldSeason, newSeason){
+  const pulled = [];
+  S.plots = S.plots.map(p => {
+    if (p && !inSeason(p.crop, newSeason)){ pulled.push(CROPS[p.crop].name); return null; }
+    return p;
+  });
+  S.lastPulled = pulled;
+  S.seasonBanner = SEASON_EMOJI[newSeason]+" "+newSeason+" is here!";
+  if (pulled.length){
+    log("🍂 Season changed to "+newSeason+": pulled up out-of-season crops — "+pulled.join(", ")+". Their plots are free for seasonal crops!");
+    toast("🍂 "+newSeason+"! Pulled up out-of-season: "+pulled.join(", "));
+  } else {
+    log(SEASON_EMOJI[newSeason]+" Season changed to "+newSeason+"! Check which crops grow now.");
+    toast(SEASON_EMOJI[newSeason]+" "+newSeason+" is here!");
+  }
+}
+
+function endDay(){
+  const oldSeason = season();
+  // growth overnight
+  let grew = 0;
+  S.plots.forEach(p => {
+    if (!p) return;
+    if (S.upgrades.sprinkler){ p.watered = true; p.moist = 1; }
+    if (p.watered){
+      p.progress += 1 + (S.upgrades.fertilizer ? 1 : 0);
+      if (p.progress > CROPS[p.crop].growDays) p.progress = CROPS[p.crop].growDays;
+      grew++;
+    }
+  });
+  S.day++;
+  const newSeason = season();
+  if (newSeason !== oldSeason) handleSeasonChange(oldSeason, newSeason); else S.seasonBanner = "";
+  log("🌅 Day "+S.day+" ("+newSeason+") — "+grew+" crop(s) grew overnight.");
+  render();
+  if (newSeason !== oldSeason) showBanner();
+}
+
+/* ============ HARVEST SUMMARY ============ */
+function harvestRows(){
+  return Object.keys(S.harvestBasket).map(k => ({ key:k, name:CROPS[k].name, emoji:CROPS[k].emoji, qty:S.harvestBasket[k].qty, coins:S.harvestBasket[k].coins }));
+}
+function showHarvest(){
+  const rows = harvestRows();
+  const body = $("harvestBody"); body.innerHTML = "";
+  let total = 0;
+  if (!rows.length){
+    body.innerHTML = '<tr><td colspan="3">Nothing harvested yet — plant, water, sleep and harvest a ripe crop!</td></tr>';
+  }
+  rows.forEach(r => { total += r.coins; const tr=document.createElement("tr"); tr.innerHTML = "<td>"+r.emoji+" "+r.name+"</td><td>"+r.qty+"</td><td>🪙 "+r.coins+"</td>"; body.appendChild(tr); });
+  $("harvestTotal").textContent = "🪙 " + total;
+  $("harvestSub").textContent = rows.length ? "Look what grew in Sunny Acres — fresh, homegrown and sold at the market!" : "Your basket is empty… for now!";
+  $("harvestModal").classList.add("show");
+}
+function hideHarvest(){ $("harvestModal").classList.remove("show"); }
+
+function showBanner(){
+  if (!S.seasonBanner) return;
+  const b = $("banner");
+  let extra = S.lastPulled && S.lastPulled.length ? "<br><span style='font-size:16px'>Pulled up out-of-season crops: "+S.lastPulled.join(", ")+" — their plots are free again!</span>" : "";
+  b.innerHTML = S.seasonBanner + extra;
+  b.classList.add("show");
+}
+
+/* ============ RENDER ============ */
+function stageLabel(p){
+  if (!p) return "";
+  if (isMature(p)) return "Ready!";
+  if (p.progress === 0) return "Seed";
+  return "Growing "+p.progress+"/"+CROPS[p.crop].growDays;
+}
+function stageEmoji(p){
+  if (!p) return "";
+  if (isMature(p)) return CROPS[p.crop].emoji;
+  if (p.progress === 0) return "🌰";
+  if (p.progress === 1) return "🌱";
+  return "🌿";
+}
+function render(){
+  $("hudCoins").textContent = "🪙 Coins: " + S.coins;
+  $("hudDay").textContent = "📅 Day " + S.day;
+  $("hudSeason").textContent = SEASON_EMOJI[season()] + " Season: " + season() + " (day " + (((S.day-1)%DAYS_PER_SEASON)+1) + "/" + DAYS_PER_SEASON + ")";
+  $("hudHarvested").textContent = "🧺 Harvested: " + S.harvestTotalQty;
+  if (!S.seasonBanner) $("banner").classList.remove("show");
+
+  // garden
+  const g = $("garden"); g.innerHTML = "";
+  S.plots.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "plot" + (i>=unlockedPlots() ? " locked" : "") + (S.pos===i ? " selected" : "");
+    if (i >= unlockedPlots()) d.innerHTML = "<div class='lock'>🔒</div><div class='stage'>Extra Plots</div>";
+    else if (!p) d.innerHTML = "<div class='crop' style='opacity:.35'>🟫</div><div class='stage'>Empty plot</div>";
+    else d.innerHTML = (isMature(p)?"<div class='ready'>✨</div>":"") + (p.watered?"<div class='drop'>💧</div>":"") + "<div class='crop'>"+stageEmoji(p)+"</div><div class='stage'>"+CROPS[p.crop].name+" • "+stageLabel(p)+"</div>";
+    if (S.pos === i) d.innerHTML += "<div class='gardener'>🧑‍🌾</div>";
+    d.title = i>=unlockedPlots() ? "Locked plot" : (!p ? "Empty plot — plant "+(S.selectedSeed?CROPS[S.selectedSeed].name:"") : CROPS[p.crop].name+" — "+stageLabel(p));
+    d.addEventListener("click", () => interact(i));
+    g.appendChild(d);
+  });
+
+  // inventory
+  const inv = $("invRow"); inv.innerHTML = "";
+  CROP_KEYS.forEach(k => {
+    const c = CROPS[k], card = document.createElement("div");
+    card.className = "seed-card" + (S.selectedSeed===k?" sel":"") + (S.seeds[k]<=0?" out":"");
+    card.innerHTML = "<div class='emo'>"+c.emoji+"</div><div class='nm'>"+c.name+"</div><div class='meta'>Seeds: <b>"+S.seeds[k]+"</b></div><div class='meta'>"+(inSeason(k)?"✅ Grows in "+season():"🚫 Not in "+season())+"</div><div class='meta'>Sells for 🪙"+c.sellPrice+"</div>";
+    card.addEventListener("click", () => { S.selectedSeed = k; render(); });
+    inv.appendChild(card);
+  });
+  const tools = [];
+  tools.push(S.upgrades.can ? "🚿 Better Watering Can ✔" : "🚿 Basic Can");
+  if (S.upgrades.fertilizer) tools.push("🌟 Fertilizer ✔");
+  if (S.upgrades.sprinkler) tools.push("💦 Sprinkler ✔");
+  tools.push("🟫 Plots unlocked: " + unlockedPlots() + "/" + TOTAL_PLOTS);
+  $("toolLine").textContent = "Tools: " + tools.join("  •  ");
+
+  // seed shop
+  const ss = $("seedShop"); ss.innerHTML = "";
+  CROP_KEYS.forEach(k => {
+    const c = CROPS[k], row = document.createElement("div"); row.className="shop-row";
+    row.innerHTML = "<span>"+c.emoji+" <b>"+c.name+"</b> seed<br><small>"+c.blurb+" • grows "+c.growDays+"d • sells 🪙"+c.sellPrice+"</small></span>";
+    const b = document.createElement("button"); b.className="buy"; b.textContent="Buy 🪙"+c.seedPrice; b.disabled = S.coins < c.seedPrice;
+    b.addEventListener("click", () => buySeed(k)); row.appendChild(b); ss.appendChild(row);
+  });
+
+  // upgrades
+  const us = $("upgradeShop"); us.innerHTML = "";
+  Object.keys(UPGRADES).forEach(k => {
+    const u = UPGRADES[k], row = document.createElement("div"); row.className="up-row";
+    row.innerHTML = "<span><b>"+u.name+"</b><br><small>"+u.desc+"</small></span>";
+    const b = document.createElement("button");
+    if (S.upgrades[k]){ b.className="buy owned"; b.textContent="✔ Owned"; b.disabled=true; }
+    else { b.className="buy"; b.textContent="Buy 🪙"+u.price; b.disabled = S.coins < u.price; b.addEventListener("click", () => buyUpgrade(k)); }
+    row.appendChild(b); us.appendChild(row);
+  });
+}
+
+/* ============ INPUT ============ */
+document.addEventListener("keydown", e => {
+  if ($("harvestModal").classList.contains("show")) return;
+  const cols = 4; let moved = true;
+  if (e.key==="ArrowUp"||e.key==="w"||e.key==="W") S.pos = Math.max(0, S.pos-cols);
+  else if (e.key==="ArrowDown"||e.key==="s"||e.key==="S") S.pos = Math.min(TOTAL_PLOTS-1, S.pos+cols);
+  else if (e.key==="ArrowLeft"||e.key==="a"||e.key==="A") S.pos = Math.max(0, S.pos-1);
+  else if (e.key==="ArrowRight"||e.key==="d"||e.key==="D") S.pos = Math.min(TOTAL_PLOTS-1, S.pos+1);
+  else if (e.key===" "||e.key==="Enter"){ interact(S.pos); e.preventDefault(); return; }
+  else moved = false;
+  if (moved){ e.preventDefault(); render(); }
+});
+$("endDay").addEventListener("click", endDay);
+$("basketBtn").addEventListener("click", showHarvest);
+$("keepGoing").addEventListener("click", hideHarvest);
+$("oneMore").addEventListener("click", () => { hideHarvest(); endDay(); toast("🌅 One more day in Sunny Acres!"); });
+
+/* ============ DEMO STATES (for screenshots) ============ */
+function P(crop, progress, watered){ return { crop:crop, progress:progress, watered:!!watered, moist: watered?1:0 }; }
+function loadDemo(kind){
+  S = freshState();
+  if (kind === "demo-garden"){
+    S.day = 3; S.coins = 85; S.selectedSeed = "tomato"; S.pos = 5;
+    S.seeds = { tomato:2, carrot:2, pumpkin:1, strawberry:1, corn:2, sunflower:1, kale:1 };
+    S.plots[0]=P("tomato",2,true); S.plots[1]=P("carrot",1,true); S.plots[2]=P("strawberry",2,false);
+    S.plots[4]=P("tomato",1,true); S.plots[5]=P("carrot",0,true); S.plots[6]=P("kale",1,false); S.plots[9]=P("strawberry",0,true);
+    S.harvestTotalQty = 2;
+    log("🌸 Spring, Day 3 — the garden is in full swing!");
+    log("🧺 Harvested Tomato — +14 coins!");
+  }
+  if (kind === "demo-harvest"){
+    S.day = 4; S.coins = 142; S.selectedSeed = "carrot"; S.pos = 2;
+    S.seeds = { tomato:1, carrot:2, pumpkin:1, strawberry:0, corn:2, sunflower:1, kale:1 };
+    S.plots[0]=P("tomato",2,true); S.plots[3]=P("strawberry",2,true); S.plots[5]=P("carrot",1,true); S.plots[8]=P("kale",1,false);
+    S.harvestBasket = { tomato:{qty:2,coins:28}, carrot:{qty:3,coins:27}, strawberry:{qty:1,coins:18} };
+    S.harvestTotalQty = 6;
+    log("🧺 Harvested Strawberry — +18 coins!");
+    log("🧺 Harvested Carrot — +9 coins!");
+    log("🧺 Harvested Tomato — +14 coins!");
+  }
+  if (kind === "demo-season"){
+    S.day = 6; S.coins = 210; S.selectedSeed = "corn"; S.pos = 6;
+    S.upgrades.can = true; // an upgrade visibly bought
+    S.seeds = { tomato:2, carrot:0, pumpkin:1, strawberry:2, corn:3, sunflower:2, kale:0 };
+    S.plots[0]=P("tomato",1,true); S.plots[1]=P("corn",0,true); S.plots[4]=P("sunflower",1,true);
+    S.plots[5]=P("strawberry",2,false); S.plots[9]=P("corn",1,true);
+    // plots 2 and 6 were Carrot & Kale — pulled up when Summer arrived
+    S.lastPulled = ["Carrot","Kale"];
+    S.seasonBanner = "☀️ Summer is here!";
+    S.harvestBasket = { tomato:{qty:2,coins:28}, carrot:{qty:2,coins:18} };
+    S.harvestTotalQty = 4;
+    log("🍂 Season changed to Summer: pulled up out-of-season crops — Carrot, Kale. Their plots are free for seasonal crops!");
+    log("🔧 Bought upgrade: 🚿 Better Watering Can for 30 coins!");
+    log("☀️ Summer is here! Plant Corn, Sunflower, Tomato & Strawberry.");
+  }
+  render();
+  if (kind === "demo-harvest") showHarvest();
+  if (kind === "demo-season") showBanner();
+}
+
+/* ============ INIT ============ */
+const hash = (location.hash || "").replace("#","");
+if (hash === "demo-garden" || hash === "demo-harvest" || hash === "demo-season"){ loadDemo(hash); }
+else {
+  S = freshState();
+  render();
+  log("🌸 Welcome to Sunny Acres! It's Spring, Day 1.");
+  log("🎒 You start with Tomato, Carrot, Pumpkin, Strawberry & Kale seeds and 🪙 50 coins.");
+  log("👉 Select a seed, click a plot to plant, click again to water, then End Day.");
+}
+</script>
+</body>
+</html>
